@@ -1,0 +1,2 @@
+"""AI trading MVP package."""
+
