@@ -3,4 +3,5 @@ langchain-ollama-examples/data/
 ai-trading/.venv/
 ai-trading/data/
 ai-trading/outputs/
+ai-trading/__pycache__/
 ai-trading/ai_trading/__pycache__/
