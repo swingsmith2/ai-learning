@@ -1,0 +1,11 @@
+{
+  "name": "weekly",
+  "data_dir": "data",
+  "symbols": ["SPY", "QQQ", "AAPL", "MSFT"],
+  "fast_mode": false,
+  "bootstrap": 300,
+  "force_gpu": true,
+  "max_workers": -1,
+  "out_dir": "outputs/runs"
+}
+

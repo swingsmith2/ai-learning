@@ -1,0 +1,11 @@
+{
+  "name": "daily",
+  "data_dir": "data",
+  "symbols": ["SPY", "QQQ", "AAPL"],
+  "fast_mode": true,
+  "bootstrap": 50,
+  "force_gpu": true,
+  "max_workers": -1,
+  "out_dir": "outputs/runs"
+}
+

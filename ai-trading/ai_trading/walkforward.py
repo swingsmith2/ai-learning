@@ -21,6 +21,8 @@ class WalkForwardConfig:
     cost_bps_close: float = 3.0
     slippage_bps: float = 2.0
     slippage_vol_mult: float = 120.0
+    force_gpu: bool = False
+    max_workers: int = 1
 
 
 def run_walk_forward(df: pd.DataFrame, config: WalkForwardConfig) -> dict[str, Any]:
@@ -61,6 +63,8 @@ def run_walk_forward(df: pd.DataFrame, config: WalkForwardConfig) -> dict[str, A
             y_train=fit_df["target"],
             val_df=val_df,
             feature_cols=FEATURE_COLS,
+            force_gpu=config.force_gpu,
+            max_workers=config.max_workers,
         )
         best = optimize_thresholds(
             df_eval=val_df,

@@ -21,9 +21,14 @@ pip install -r requirements.txt
 python main.py
 ```
 
-## 使用你自己的数据
+## 数据职责约定
 
-默认使用模拟数据。如果你有 CSV（至少包含 `date` 和 `close` 两列），可以这样运行：
+- `fetch_real_data.py`：只负责下载并保存到 `data/`
+- `main.py` / `multi_asset_eval.py`：只读取本地 `data/` 执行训练回测，不联网拉取数据
+
+## 使用你自己的数据（本地 CSV）
+
+CSV 至少包含：`date, open, high, low, close, volume`
 
 ```bash
 python main.py --csv /path/to/your.csv
@@ -33,7 +38,40 @@ python main.py --csv /path/to/your.csv
 
 ```bash
 python fetch_real_data.py --symbol SPY --start 2018-01-01 --out data/spy_daily.csv
-python main.py --csv data/spy_daily.csv
+python main.py --symbol SPY --data-dir data
+```
+
+批量评估（本地数据）：
+
+```bash
+# 先分别下载
+python fetch_real_data.py --symbol SPY --start 2018-01-01 --out data/spy_daily.csv
+python fetch_real_data.py --symbol QQQ --start 2018-01-01 --out data/qqq_daily.csv
+
+# 再批量执行（不联网）
+python multi_asset_eval.py --symbols SPY,QQQ --data-dir data --out outputs/multi_asset_results.csv
+```
+
+## 推荐的“日常工作流”（现实团队风格）
+
+1) 只负责拉取数据（联网）：
+
+```bash
+python fetch_real_data.py --symbol SPY --start 2023-01-01 --out data/spy_daily.csv
+python fetch_real_data.py --symbol QQQ --start 2023-01-01 --out data/qqq_daily.csv
+python fetch_real_data.py --symbol AAPL --start 2023-01-01 --out data/aapl_daily.csv
+```
+
+2) 每日跑一次（不联网，快）：
+
+```bash
+python run_pipeline.py --config configs/daily.json
+```
+
+3) 每周跑一次（不联网，更全）：
+
+```bash
+python run_pipeline.py --config configs/weekly.json
 ```
 
 ## 输出说明

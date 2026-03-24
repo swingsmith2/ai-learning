@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+import os
 
 from ai_trading.backtest import bootstrap_significance, run_backtest
 from ai_trading.data import load_price_data
@@ -11,7 +13,9 @@ from ai_trading.walkforward import WalkForwardConfig, run_walk_forward
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="AI Trading MVP")
-    parser.add_argument("--csv", type=str, default=None, help="Path to CSV with columns: date, close")
+    parser.add_argument("--csv", type=str, default=None, help="Path to CSV with OHLCV columns.")
+    parser.add_argument("--symbol", type=str, default="SPY", help="Symbol name for local file lookup, e.g. SPY")
+    parser.add_argument("--data-dir", type=str, default="data", help="Directory containing downloaded CSV files.")
     parser.add_argument("--horizon", type=int, default=1, help="Prediction horizon (days)")
     parser.add_argument("--split", type=float, default=0.7, help="Train split ratio")
     parser.add_argument("--cost-open-bps", type=float, default=3.0, help="Open transaction cost in bps")
@@ -22,6 +26,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--wf-train-size", type=int, default=400, help="Walk-forward train window size")
     parser.add_argument("--wf-test-size", type=int, default=120, help="Walk-forward test window size")
     parser.add_argument("--wf-step-size", type=int, default=60, help="Walk-forward step size")
+    parser.add_argument("--force-gpu", action="store_true", help="Force GPU training. Fail if GPU unavailable.")
+    parser.add_argument(
+        "--max-workers",
+        type=int,
+        default=-1,
+        help="Max parallel workers for parameter search. Default=-1 means auto-detect CPU cores.",
+    )
     return parser.parse_args()
 
 
@@ -31,8 +42,23 @@ def fmt_pct(x: float) -> str:
 
 def main() -> None:
     args = parse_args()
+    max_workers = args.max_workers
+    if max_workers <= 0:
+        cpu = os.cpu_count() or 4
+        max_workers = max(1, cpu - 1)
 
-    raw = load_price_data(csv_path=args.csv)
+    csv_path = args.csv
+    if csv_path is None:
+        symbol_key = args.symbol.lower().replace("-", "_")
+        candidate = Path(args.data_dir) / f"{symbol_key}_daily.csv"
+        if not candidate.exists():
+            raise FileNotFoundError(
+                f"Local data file not found: {candidate}. "
+                f"Please run fetch_real_data.py first, or pass --csv explicitly."
+            )
+        csv_path = str(candidate)
+
+    raw = load_price_data(csv_path=csv_path)
     feat = build_features(raw, horizon=args.horizon)
     train, test = train_test_split_time(feat, split_ratio=args.split)
 
@@ -49,6 +75,8 @@ def main() -> None:
         y_train=y_fit,
         val_df=val_train,
         feature_cols=FEATURE_COLS,
+        force_gpu=args.force_gpu,
+        max_workers=max_workers,
     )
     acc = evaluate_direction(model, x_test, y_test)
     best = tuned["trade_params"]
@@ -82,6 +110,8 @@ def main() -> None:
         cost_bps_close=args.cost_close_bps,
         slippage_bps=args.slippage_bps,
         slippage_vol_mult=args.slippage_vol_mult,
+        force_gpu=args.force_gpu,
+        max_workers=max_workers,
     )
     wf = run_walk_forward(feat, wf_cfg)
 
@@ -102,7 +132,9 @@ def main() -> None:
         f"max_depth={tuned['max_depth']}, "
         f"min_leaf={tuned['min_samples_leaf']}, "
         f"max_features={tuned['max_features']}, "
-        f"val_trade_score={tuned['val_trade_score']:.3f}"
+        f"val_trade_score={tuned['val_trade_score']:.3f}, "
+        f"family={tuned['model_family']}, "
+        f"device={tuned['device_used']}"
     )
     print("-" * 68)
     print(f"Total Return        : {fmt_pct(metrics['total_return'])}")
